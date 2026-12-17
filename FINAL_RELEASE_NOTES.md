@@ -33,3 +33,8 @@ For automated verification, run `npm run verify`.
 ## Important scope statement
 
 “Final” means the final consolidated **MVP release** for the current project scope. It does not mean the whole literary source has been adapted scene by scene, and it does not mean the optional AI service has been live-tested with the user's account. The game can be played in offline fallback mode without an API key.
+
+
+## Vercel deployment support
+
+The final MVP now includes Vercel-ready static output generation (`npm run build`), `vercel.json`, and serverless handlers in `api/status.js` and `api/dialogue.js`. Local development continues to use `npm run dev`. Configure `GEMINI_API_KEY` in Vercel Project Settings; do not upload `.env`.

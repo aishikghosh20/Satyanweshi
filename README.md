@@ -56,6 +56,41 @@ This is the consolidated final MVP build for local play and team demonstration. 
 
 On Windows, you can double-click `start.bat`. Stop the server with `Ctrl+C`.
 
+## Deploy to Vercel
+
+This project is prepared for Vercel as a static frontend plus two Node.js Functions. The local `server.js` is used only for local development; Vercel serves the browser files from `public/` and runs the dialogue endpoints from `api/`.
+
+### Deploy using the Vercel dashboard
+
+1. Push this project folder to a GitHub repository (do not upload `.env`).
+2. In Vercel, select **Add New → Project** and import the repository.
+3. Set **Root Directory** to `Satyanweshi_Chiriyakhana_Game` if the project is inside a larger repository; otherwise use `./`.
+4. Set **Framework Preset** to **Other**.
+5. Use these build settings:
+
+   | Setting | Value |
+   |---|---|
+   | Build Command | `npm run build` |
+   | Output Directory | `public` |
+   | Install Command | Leave the default (there are no third-party npm dependencies) |
+
+6. Under **Environment Variables**, add `GEMINI_API_KEY` with your Google AI Studio key. Add `GEMINI_MODEL` only if you want to override the default model. Select Production and Preview as needed.
+7. Deploy. After deployment, open `/api/status` on your deployed domain. It should return JSON with `enabled: true` when the key is configured, or `enabled: false` when the offline fallback is active.
+
+### Deploy using the Vercel CLI
+
+Run these commands from the folder containing this `package.json`:
+
+```bash
+npm run build
+npx vercel
+npx vercel --prod
+```
+
+When prompted, select the **Other** framework preset if asked. Configure `GEMINI_API_KEY` in the Vercel project settings, or add it with `npx vercel env add GEMINI_API_KEY` and redeploy.
+
+The repository includes `vercel.json`, Vercel Function handlers in `api/`, and a build script that copies only the browser app and assets into `public/`. Vercel's Node.js Functions are discovered from the root `api/` directory; the serverless handlers do not start a persistent HTTP listener. See `VERCEL_DEPLOYMENT.md`, [Vercel Functions](https://vercel.com/docs/functions) and [vercel.json project configuration](https://vercel.com/docs/project-configuration/vercel-json).
+
 ## Optional: enable live AI dialogue
 
 The game is fully navigable without an API key and uses its built-in story dialogue in offline mode. To enable live conversations:
@@ -77,7 +112,7 @@ The key is read by the local Node server and is not included in browser JavaScri
 
 ## Tests and verification
 
-Run the full local test suite:
+Run the full local test suite (including Vercel function handler tests):
 
 ```bash
 npm test

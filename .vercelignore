@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+.git
+node_modules
+*.zip
+*_backup*
+FINAL_RELEASE_NOTES.md
+PHASE_*_SCOPE.md
+PHASE_*_CHANGES.md
+PLAYTEST_FIXES_*.md

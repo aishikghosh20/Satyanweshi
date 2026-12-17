@@ -1,13 +1,17 @@
 {
   "name": "satyanweshi-chiriyakhana",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
-  "description": "Final playable MVP: the illustrated Bengali detective visual novel The Chiriyakhana Case.",
+  "description": "Vercel-ready final playable MVP: the illustrated Bengali detective visual novel The Chiriyakhana Case.",
   "scripts": {
     "dev": "node server.js",
     "start": "node server.js",
     "test": "node --test",
     "verify": "npm run check:syntax && npm test",
-    "check:syntax": "node --check server.js && node --check server/dialogue-engine.js && node --check src/main.js && node --check src/story.js && node --check src/world.js && node --check src/cast.js && node --check src/icons.js && node --check src/deduction.js"
+    "check:syntax": "node --check server.js && node --check server/dialogue-engine.js && node --check src/main.js && node --check src/story.js && node --check src/world.js && node --check src/cast.js && node --check src/icons.js && node --check src/deduction.js && node --check api/status.js && node --check api/dialogue.js && node --check scripts/build-vercel.js",
+    "build": "node scripts/build-vercel.js"
+  },
+  "engines": {
+    "node": "22.x"
   }
 }
