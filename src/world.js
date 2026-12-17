@@ -160,84 +160,124 @@ export const locations = {
 export const characters = {
   nishanath: {
     id: 'nishanath', name: 'Nishanath Sen', role: 'Owner of Golap Colony', initials: 'NS', tone: 'Measured and worried',
-    greeting: 'I am glad you have come, Mr. Bakshi. The colony has its share of unusual people, but lately I have begun to feel that something is amiss.',
+    greeting: 'Mr. Bakshi. I am relieved you have come. I had almost begun to think I was making too much of the matter—but these things have gone on for weeks.',
     topics: [
-      { keys: ['car', 'motor', 'part', 'vehicle', 'thrown', 'connecting'], lead: 'threat-pattern', response: 'Small parts from motor cars have been thrown into my compound on more than one occasion. I cannot tell you who is responsible, but the repetition troubles me.' },
-      { keys: ['sunayana', 'actress', 'woman', 'identity', 'name'], lead: 'identity-suspicion', response: 'I have reason to believe that a woman once known as Sunayana may be living here under another identity. It is a suspicion, not a conclusion.' },
-      { keys: ['colony', 'resident', 'people', 'live', 'history'], response: 'Golap Colony was intended as a place where people with difficult pasts could live quietly and work. Each resident has their own history.' },
-      { keys: ['threat', 'blackmail', 'why', 'afraid', 'worry'], response: 'The incidents seem deliberate. I cannot prove the motive, but I feel someone wishes to intimidate me.' },
-      { keys: ['bijoy'], response: 'Bijoy is my relative and helps with the nursery. He knows the daily affairs of this place better than most.' }
+      { keys: ['car', 'motor', 'part', 'vehicle', 'thrown', 'connecting'], lead: 'threat-pattern', responses: [
+        'A piece of a motor car struck the compound one evening. Then another appeared a few nights later. I have kept what was thrown in, of course. It is the repetition that troubles me.',
+        'I cannot say who is doing it. I only know that the things arrive when the house is quiet—and whoever throws them wants me to find them.'
+      ] },
+      { keys: ['sunayana', 'actress', 'woman', 'identity', 'name'], lead: 'identity-suspicion', responses: [
+        'There is a woman here whose face has been troubling me. I may be wrong, but I believe she was once known as Sunayana. I have no proof yet.',
+        'I would rather not name the person until I am certain. But the resemblance is difficult to put out of my mind.'
+      ] },
+      { keys: ['colony', 'resident', 'people', 'live', 'history'], responses: [
+        'I wanted this place to be a refuge. Most of the people here have had a difficult life somewhere else. They work, keep to their duties, and—more or less—manage to live together.',
+        'It is an unusual household, I grant you. But I have never believed a man should be judged only by what has happened to him in the past.'
+      ] },
+      { keys: ['threat', 'blackmail', 'why', 'afraid', 'worry'], responses: [
+        'I do not know what they want from me. But it is no prank. A person does not keep throwing pieces of machinery into another man’s garden without a purpose.',
+        'Perhaps they mean to frighten me into doing something. I cannot imagine what. That is precisely what makes it so unpleasant.'
+      ] },
+      { keys: ['bijoy'], response: 'Bijoy is my nephew. He works hard in the nursery and knows the estate better than most of us. He is a good lad, though perhaps a little too quick to take things to heart.' }
     ],
-    fallback: 'I am afraid I cannot add much to that just now, Mr. Bakshi. You may learn more by speaking to the residents and observing the colony.'
+    fallback: 'I am afraid I have no answer to that, Mr. Bakshi. I would rather tell you what I know than make a guess.'
   },
   bijoy: {
     id: 'bijoy', name: 'Bijoy', role: 'Nishanath’s relative; works in the nursery', initials: 'B', tone: 'Earnest, somewhat guarded',
-    greeting: 'You must be Mr. Bakshi. I have heard of you. I hope you will be able to put my uncle’s mind at ease.',
+    greeting: 'You are Mr. Bakshi, then? Uncle has been waiting for you. I hope you can put an end to all this nonsense.',
     topics: [
-      { keys: ['nursery', 'rose', 'flower', 'garden', 'work'], lead: 'colony-routine', response: 'I look after much of the nursery work. There is always something to attend to, especially when the roses are in season.' },
-      { keys: ['nishanath', 'uncle', 'sen'], response: 'My uncle has been troubled lately. The strange things at the bungalow have made him restless.' },
-      { keys: ['people', 'resident', 'colony', 'everyone'], response: 'Everyone here has their own temperament. We manage to live together, though it is not always easy.' },
-      { keys: ['sunayana', 'actress', 'past'], response: 'I cannot help you with that. You should ask Nishanath-babu what led him to suspect such a thing.' }
+      { keys: ['nursery', 'rose', 'flower', 'garden', 'work'], responses: [
+        'I spend most of my day among the roses. There is always pruning or watering to be done. You would be surprised how quickly a garden gets away from you.',
+        'The nursery keeps me busy. I am usually there in the morning, and again later if the plants need attention.'
+      ], lead: 'colony-routine' },
+      { keys: ['nishanath', 'uncle', 'sen'], response: 'Uncle has not been himself lately. He tries not to show it, but I can see how much these incidents have upset him.' },
+      { keys: ['people', 'resident', 'colony', 'everyone'], response: 'We are an odd collection, I suppose. Some get on well; some do not. But one learns to mind one’s own business here.' },
+      { keys: ['sunayana', 'actress', 'past'], response: 'Sunayana? I am afraid I know nothing about her. If Uncle has a suspicion, you had better ask him how it began.' }
     ],
-    fallback: 'I am not sure what you are getting at, Mr. Bakshi. Perhaps you could put the question another way.'
+    fallback: 'I am not sure I follow you, Mr. Bakshi. Do you mean something that happened in the nursery, or something else?'
   },
   mukul: {
     id: 'mukul', name: 'Mukul', role: 'A resident of the colony', initials: 'M', tone: 'Quiet and observant',
-    greeting: 'Good day. I do not know how much help I can be, but I shall answer what I can.',
+    greeting: 'Good morning, Mr. Bakshi. I was told you might come. I shall answer as best I can, though I do not know very much.',
     topics: [
-      { keys: ['colony', 'people', 'resident'], response: 'There are many different people here. One learns to notice small things when living so close to others.' },
-      { keys: ['bijoy', 'nursery', 'flower'], response: 'Bijoy spends much of his time with the plants. He is usually occupied with the nursery.' }
+      { keys: ['colony', 'people', 'resident'], responses: [
+        'One gets to know the habits of people when one sees them every day. A small change is often more noticeable than a great one.',
+        'Everyone has a particular way of spending the day. You begin to notice when someone is somewhere they do not usually go.'
+      ] },
+      { keys: ['bijoy', 'nursery', 'flower'], response: 'Bijoy is nearly always with the plants. He knows the nursery very well. I think he would rather be there than indoors.' },
+      { keys: ['sound', 'noise', 'night'], response: 'I heard something on one of the nights, but I could not tell what it was. It may have been outside. I would not like to say more without being sure.' }
     ],
-    fallback: 'I have not thought about that. I would not wish to say something without being certain.'
+    fallback: 'I am sorry, I cannot think of anything useful just now. Perhaps I shall remember if you ask me again later.'
   },
   panugopal: {
     id: 'panugopal', name: 'Panugopal', role: 'A resident who communicates with difficulty', initials: 'P', tone: 'Quiet; communicates through gestures',
-    greeting: 'Panugopal looks towards you, then makes a small gesture towards the objects in the shed. He seems willing to communicate, but words do not come easily to him.',
+    greeting: 'Panugopal looks up at you. He seems to recognise that you have come to ask questions. He gives a small nod, but waits for you to continue.',
     topics: [
-      { keys: ['sound', 'noise', 'night', 'heard', 'bell'], lead: 'panugopal-signal', response: 'Panugopal pauses, then points towards the yard and raises one hand as if indicating that he heard something. He cannot make the detail clear.' },
-      { keys: ['object', 'thing', 'show', 'point'], lead: 'panugopal-signal', response: 'He looks at the shelf, then at you. His gesture seems deliberate, but you cannot yet be certain what he means.' }
+      { keys: ['sound', 'noise', 'night', 'heard', 'bell'], lead: 'panugopal-signal', responses: [
+        'Panugopal’s expression changes. He turns towards the yard and taps the side of his ear. Then he points beyond the shed, as if he heard something there.',
+        'He shakes his head, then repeats the gesture: ear, yard, then a quick movement of his hand. Whatever he heard, he wants you to understand that it came from outside.'
+      ] },
+      { keys: ['object', 'thing', 'show', 'point'], lead: 'panugopal-signal', response: 'He glances towards a shelf and raises one finger. When you look there, he gives a short, emphatic nod.' }
     ],
-    fallback: 'Panugopal studies your face and shakes his head slightly. He seems unable to answer in words.'
+    fallback: 'Panugopal watches you carefully. He seems to understand, but the answer will not come in words. He makes a small gesture and waits to see whether you have understood.'
   },
   brajadas: {
     id: 'brajadas', name: 'Brajadas', role: 'A worker at the colony', initials: 'BR', tone: 'Cautious and practical',
-    greeting: 'Yes, Babu? I have work to do, but I shall answer if I can.',
+    greeting: 'Yes, Babu? I have a little work to finish, but I can spare a moment.',
     topics: [
-      { keys: ['work', 'colony', 'day', 'routine'], response: 'There is always work to be done here. Each person has their own duties, and I try not to interfere in matters beyond mine.' },
-      { keys: ['panugopal', 'animal', 'shed'], response: 'Panugopal spends time around the animals. He notices things, though he cannot always explain them.' },
-      { keys: ['nishanath', 'babu', 'owner'], response: 'Nishanath-babu has given many people a place here. The residents do not all agree with one another, but he tries to keep the peace.' }
+      { keys: ['work', 'colony', 'day', 'routine'], responses: [
+        'There is always something to do. I look after the place and help where I am needed. It keeps a man out of trouble.',
+        'My work takes me about the grounds. I see people coming and going, but I do not make a habit of asking where they are bound.'
+      ] },
+      { keys: ['panugopal', 'animal', 'shed'], response: 'Panugopal spends a good deal of time near the animals. He notices more than people think, though explaining it is another matter.' },
+      { keys: ['nishanath', 'babu', 'owner'], response: 'Nishanath-babu has done a great deal for the people here. Not everyone agrees with him, but I have never known him to turn away someone in need.' },
+      { keys: ['night', 'evening', 'heard'], response: 'At night? I am not always in the same place. You would have to be more exact about the day, Babu.' }
     ],
-    fallback: 'I do not know enough to answer that, Babu. You may be better off asking the person concerned.'
+    fallback: 'I would not like to tell you something that is not so, Babu. Ask me about a particular day or person, and I shall try to remember.'
   },
   nepal: {
     id: 'nepal', name: 'Nepal Gupta', role: 'A resident with a laboratory', initials: 'NG', tone: 'Proud and argumentative',
-    greeting: 'Ah, Mr. Bakshi. I understand you have come to look into the disturbances. I trust you will not mistake curiosity for evidence.',
+    greeting: 'Mr. Bakshi. I had heard you were coming. I trust this inquiry will be conducted with some regard for evidence.',
     topics: [
-      { keys: ['laboratory', 'experiment', 'science', 'bottle', 'specimen'], lead: 'laboratory-record', response: 'This is my laboratory. I conduct my own experiments here, and I prefer that my work not be disturbed without a reason.' },
-      { keys: ['nishanath', 'sen', 'owner'], response: 'Nishanath Sen has his own way of managing the colony. I do not agree with every decision, but that is hardly unusual.' },
-      { keys: ['people', 'colony', 'resident'], response: 'A collection of people with different histories is bound to produce friction. One should not confuse friction with wrongdoing.' }
+      { keys: ['laboratory', 'experiment', 'science', 'bottle', 'specimen'], lead: 'laboratory-record', responses: [
+        'This is my laboratory. I have spent years arranging it to suit my work. I would be obliged if visitors did not handle the instruments.',
+        'The bottles are labelled and the records are kept in order. If you have a particular question, ask it; I have no wish to give a lecture on the whole business.'
+      ] },
+      { keys: ['nishanath', 'sen', 'owner'], response: 'Nishanath Sen means well, but he has his own ideas about how the colony ought to be run. I do not always share them.' },
+      { keys: ['people', 'colony', 'resident'], response: 'You will find no shortage of strong opinions here. That is not the same thing as a crime, Mr. Bakshi.' },
+      { keys: ['argument', 'quarrel', 'disagree'], response: 'A disagreement is not a scandal. I have had words with people here, as anyone might. I fail to see why that should interest you.' }
     ],
-    fallback: 'That is a broad question, Mr. Bakshi. Be precise, and perhaps I can give you a useful answer.'
+    fallback: 'That is far too vague, Mr. Bakshi. Be kind enough to ask something specific, and I may be able to help.'
   },
   'dr-das': {
     id: 'dr-das', name: 'Dr. Bhujangadhar Das', role: 'Physician and resident', initials: 'DD', tone: 'Cultivated and courteous',
-    greeting: 'Ah, Mr. Bakshi. A pleasure. I hope you are finding our little colony agreeable. Do tell me, what interests you?',
+    greeting: 'Ah, Mr. Bakshi. Do come in. I hope the colony has not disappointed you already. What would you like to know?',
     topics: [
-      { keys: ['sitar', 'music', 'play', 'instrument'], lead: 'sitar-enquiry', response: 'I play the sitar from time to time. Music is a pleasant diversion from the routine of the day.' },
-      { keys: ['doctor', 'medical', 'profession', 'work'], response: 'I practised medicine for many years. One does not entirely abandon the habits of a profession, even after circumstances change.' },
-      { keys: ['nishanath', 'sen', 'colony'], response: 'Nishanath-babu has created an unusual refuge here. It is an interesting experiment in human society.' },
-      { keys: ['sunayana', 'actress', 'identity'], response: 'I am afraid I cannot assist you with rumours about a woman’s identity. Such matters require more than speculation.' }
+      { keys: ['sitar', 'music', 'play', 'instrument'], lead: 'sitar-enquiry', responses: [
+        'The sitar? Yes, I play now and then. One must have some occupation for the quieter hours, must one not?',
+        'I am fond of music, though I make no claim to being a great musician. A little practice in the evening is a pleasant way to pass the time.'
+      ] },
+      { keys: ['doctor', 'medical', 'profession', 'work'], response: 'I practised medicine for many years. One does not quite lose the habit of observing people, even after leaving the profession.' },
+      { keys: ['nishanath', 'sen', 'colony'], response: 'Nishanath-babu has attempted something rather unusual here. A community of people who might not easily find a place elsewhere. It is an interesting experiment.' },
+      { keys: ['sunayana', 'actress', 'identity'], response: 'Sunayana? I am afraid that name means little to me. And I would be wary of attaching a name to a face on resemblance alone.' },
+      { keys: ['evening', 'night', 'where'], response: 'My evenings are generally spent in my own quarters. I read, or play for a little while. Nothing very exciting, I assure you.' }
     ],
-    fallback: 'My dear Mr. Bakshi, I am not certain I follow your question. Perhaps you might be more specific.'
+    fallback: 'My dear Mr. Bakshi, I am not quite sure what you are asking. Perhaps you could put it more plainly.'
   },
   banalakshmi: {
     id: 'banalakshmi', name: 'Banalakshmi', role: 'A resident who works with needle and thread', initials: 'Ḃ', tone: 'Reserved',
-    greeting: 'Yes? I was occupied with my work. What is it you wish to ask?',
+    greeting: 'Yes, Mr. Bakshi? I was in the middle of something. What is it?',
     topics: [
-      { keys: ['work', 'sew', 'stitch', 'tailor', 'cloth'], response: 'I spend much of my time working here. It is a quiet occupation, and I prefer to keep to it.' },
-      { keys: ['past', 'name', 'sunayana', 'actress'], response: 'I do not care to discuss my past with strangers.' }
+      { keys: ['work', 'sew', 'stitch', 'tailor', 'cloth'], responses: [
+        'I do a little sewing for the household. It occupies the hands, and keeps the mind from wandering.',
+        'There is always mending to be done. I prefer work that is quiet. It asks very little of anyone.'
+      ] },
+      { keys: ['past', 'name', 'sunayana', 'actress'], responses: [
+        'I do not discuss my past with people I have only just met. I hope you will understand.',
+        'That is not a subject I care to speak about, Mr. Bakshi. Please do not press me.'
+      ] }
     ],
-    fallback: 'I have nothing more to say on that subject.'
+    fallback: 'I am afraid I cannot help you with that. There are others in the colony who may know more.'
   }
 };
 

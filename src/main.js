@@ -1,7 +1,13 @@
 import { introSlides, storyTeaserSlides, prologueLines, clientQuestions } from './story.js';
 import { locations, characters, locationOrder, hintByLocation, investigationLeads } from './world.js';
+import { characterPortraits, getCharactersAtScene, getCharactersAtLocation, getCharacterScene } from './cast.js';
+import { icon, locationIcon } from './icons.js';
 
-const STORAGE_KEY = 'satyanweshi-phase2-save-v2';
+const STORAGE_KEY = 'satyanweshi-phase3-save-v4';
+const LEGACY_STORAGE_KEYS = ['satyanweshi-phase3-save-v3', 'satyanweshi-phase2-save-v2', 'satyanweshi-phase1-save-v1'];
+const DAY_START = 8 * 60;
+const DAY_END = 18 * 60;
+const MAX_INVESTIGATION_DAYS = 3;
 const app = document.querySelector('#app');
 
 const defaultSave = {
@@ -17,23 +23,46 @@ const defaultSave = {
   interviews: [],
   heardLeads: [],
   recordedLeads: [],
-  playerNotes: []
+  playerNotes: [],
+  dayNumber: 1,
+  timeMinutes: DAY_START,
+  clockStarted: false,
+  ending: null
 };
 
 function readSave() {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || localStorage.getItem('satyanweshi-phase1-save-v1') || '{}');
+    let raw = localStorage.getItem(STORAGE_KEY);
+    let migratedLegacySave = false;
+    if (!raw) {
+      const legacyRaw = LEGACY_STORAGE_KEYS.map((key) => localStorage.getItem(key)).find(Boolean);
+      if (legacyRaw) migratedLegacySave = true;
+      raw = legacyRaw || '{}';
+    }
+    const saved = JSON.parse(raw);
+    const dayNumber = Number.isFinite(Number(saved.dayNumber)) ? Math.min(MAX_INVESTIGATION_DAYS, Math.max(1, Number(saved.dayNumber))) : 1;
+    const timeMinutes = Number.isFinite(Number(saved.timeMinutes)) ? Math.min(DAY_END, Math.max(DAY_START, Number(saved.timeMinutes))) : DAY_START;
+    const clockStarted = Boolean(saved.clockStarted || saved.colonyArrived);
+    const deadlineEnding = clockStarted && timeMinutes >= DAY_END && dayNumber >= MAX_INVESTIGATION_DAYS;
     return {
       ...defaultSave,
       ...saved,
       notes: Array.isArray(saved.notes) ? saved.notes : [],
       answeredQuestions: Array.isArray(saved.answeredQuestions) ? saved.answeredQuestions : [],
-      visitedLocations: Array.isArray(saved.visitedLocations) ? saved.visitedLocations : [],
+      // Main Gate used to be marked visited automatically on arrival in v0.3.0.
+      // Clean that false-positive once during migration; preserve explicit v0.3.1 visits.
+      visitedLocations: Array.isArray(saved.visitedLocations)
+        ? (migratedLegacySave ? saved.visitedLocations.filter((id) => id !== 'main-gate') : saved.visitedLocations)
+        : [],
       discoveredClues: Array.isArray(saved.discoveredClues) ? saved.discoveredClues : [],
       interviews: Array.isArray(saved.interviews) ? saved.interviews : [],
       heardLeads: Array.isArray(saved.heardLeads) ? saved.heardLeads : [],
       recordedLeads: Array.isArray(saved.recordedLeads) ? saved.recordedLeads : [],
-      playerNotes: Array.isArray(saved.playerNotes) ? saved.playerNotes : []
+      playerNotes: Array.isArray(saved.playerNotes) ? saved.playerNotes : [],
+      dayNumber,
+      timeMinutes,
+      clockStarted,
+      ending: saved.ending || (deadlineEnding ? 'bad-deadline' : null)
     };
   } catch {
     return { ...defaultSave };
@@ -42,7 +71,7 @@ function readSave() {
 
 const save = readSave();
 const state = {
-  screen: 'menu',
+  screen: save.ending === 'bad-deadline' ? 'bad-ending' : (save.clockStarted && save.timeMinutes >= DAY_END ? 'day-end' : 'menu'),
   introIndex: 0,
   storyTeaserIndex: 0,
   prologueIndex: 0,
@@ -50,7 +79,7 @@ const state = {
   modal: null,
   toast: '',
   toastTimer: null,
-  currentLocation: 'main-gate',
+  currentLocation: null,
   currentSubPlace: null,
   interviewCharacter: null,
   interviewMessages: [],
@@ -68,19 +97,100 @@ function persist() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(save));
 }
 
+function formatGameTime(minutes = save.timeMinutes) {
+  const hours24 = Math.floor(minutes / 60);
+  const minutesPart = minutes % 60;
+  const suffix = hours24 >= 12 ? 'PM' : 'AM';
+  const hours12 = hours24 % 12 || 12;
+  return `${hours12}:${String(minutesPart).padStart(2, '0')} ${suffix}`;
+}
+
+function formatCaseDate() {
+  const date = new Date(Date.UTC(1946, 3, 17 + Math.max(0, (save.dayNumber || 1) - 1)));
+  return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+}
+
+function dayProgressPercent() {
+  return Math.max(0, Math.min(100, ((save.timeMinutes - DAY_START) / (DAY_END - DAY_START)) * 100));
+}
+
+function getTimePhase() {
+  if (save.timeMinutes < 11 * 60) return 'morning';
+  if (save.timeMinutes < 16 * 60) return 'afternoon';
+  return 'evening';
+}
+
+function renderDayClock() {
+  if (!save.clockStarted) return '';
+  const remaining = Math.max(0, DAY_END - save.timeMinutes);
+  const urgent = remaining <= 90;
+  return `<div class="day-clock ${urgent ? 'is-urgent' : ''}" aria-label="Day ${save.dayNumber} of ${MAX_INVESTIGATION_DAYS}, ${formatGameTime()}, investigation ends at 6 PM">
+    <div class="day-clock-top"><span class="day-clock-icon">${icon('clock', 17)}</span><strong>DAY ${save.dayNumber} / ${MAX_INVESTIGATION_DAYS} · ${getTimePhase().toUpperCase()}</strong><b>${formatGameTime()}</b></div>
+    <div class="day-clock-track"><span style="width:${dayProgressPercent()}%"></span></div>
+    <small>${remaining === 0 ? 'Day ended' : `${Math.floor(remaining / 60)}h ${remaining % 60}m left · Ends at 6:00 PM`}</small>
+  </div>`;
+}
+
+function finishDay() {
+  save.timeMinutes = DAY_END;
+  if (save.dayNumber >= MAX_INVESTIGATION_DAYS) {
+    save.ending = 'bad-deadline';
+    state.screen = 'bad-ending';
+    state.modal = null;
+    state.interviewCharacter = null;
+    state.currentSubPlace = null;
+    addNote('The third day ended at six in the evening. The investigation deadline passed before the truth could be established.', 'Case outcome · Deadline missed');
+  } else {
+    state.screen = 'day-end';
+    state.modal = null;
+    state.interviewCharacter = null;
+    state.currentSubPlace = null;
+  }
+  persist();
+  render();
+}
+
+function spendTime(minutes, reason = 'Investigation') {
+  if (!save.clockStarted || save.ending) return true;
+  save.timeMinutes = Math.min(DAY_END, save.timeMinutes + minutes);
+  persist();
+  if (save.timeMinutes >= DAY_END) {
+    addNote(`${reason} brought the day to a close at 6:00 PM.`, 'Time · Day ended');
+    finishDay();
+    return false;
+  }
+  return true;
+}
+
+function currentResidents(locationId, subPlaceId = null) {
+  if (!save.clockStarted) return (locations[locationId]?.characters || []);
+  return getCharactersAtScene(locationId, subPlaceId, save.dayNumber, save.timeMinutes, locations, characters, save);
+}
+
+function currentResidentsAtLocation(locationId) {
+  if (!save.clockStarted) return (locations[locationId]?.characters || []);
+  return getCharactersAtLocation(locationId, save.dayNumber, save.timeMinutes, locations, characters, save);
+}
+
 function showToast(message) {
   state.toast = message;
-  render();
+  let toast = app.querySelector('.toast');
+  if (!toast) {
+    app.insertAdjacentHTML('beforeend', renderToast());
+    toast = app.querySelector('.toast');
+  } else {
+    toast.textContent = `✦ ${message}`;
+  }
   clearTimeout(state.toastTimer);
   state.toastTimer = setTimeout(() => {
     state.toast = '';
-    render();
+    app.querySelector('.toast')?.remove();
   }, 2500);
 }
 
 function addNote(note, label = 'Investigator’s note') {
   if (!save.notes.some((item) => item.text === note)) {
-    save.notes.push({ text: note, label, date: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) });
+    save.notes.push({ text: note, label, date: formatCaseDate() });
     persist();
   }
 }
@@ -136,13 +246,15 @@ function recordFieldNote(text) {
   addNote(trimmed, 'Your field note');
   const newLeads = evaluateFieldNotes();
   persist();
+  if (!spendTime(10, 'Writing a field note')) return;
   state.modal = 'diary';
-  render();
+  mountCurrentModal();
   if (newLeads.length) showToast(newLeads[0].unlockMessage);
   else showToast('Field note saved. Revisit your observations as the inquiry develops.');
 }
 
 function startGame() {
+  if (save.ending === 'bad-deadline') { state.screen = 'bad-ending'; render(); return; }
   if (save.colonyArrived) { state.currentSubPlace = null; state.screen = 'map'; render(); return; }
   if (save.prologueCompleted) { state.screen = 'chapter-end'; render(); return; }
   state.screen = 'intro';
@@ -201,13 +313,27 @@ function skipStoryTeaser() {
   render();
 }
 
+function updatePrologueDialogue() {
+  const content = app.querySelector('.prologue-content');
+  if (content) content.innerHTML = renderDialoguePanel();
+  const line = state.activeQuestion && state.activeQuestion !== 'questions'
+    ? { speaker: 'Nishanath Sen' }
+    : prologueLines[state.prologueIndex];
+  const label = app.querySelector('.scene-character-label');
+  if (label && line) {
+    label.textContent = line.speaker;
+    label.classList.toggle('client-label', line.speaker === 'Nishanath Sen');
+  }
+  if (content) bindActions(content);
+}
+
 function nextPrologue() {
   if (state.prologueIndex < prologueLines.length - 1) {
     state.prologueIndex += 1;
   } else {
     state.activeQuestion = 'questions';
   }
-  render();
+  updatePrologueDialogue();
 }
 
 function chooseQuestion(questionId) {
@@ -219,7 +345,7 @@ function chooseQuestion(questionId) {
   }
   addNote(question.note, 'Client briefing');
   persist();
-  render();
+  updatePrologueDialogue();
 }
 
 function acceptCase() {
@@ -231,18 +357,36 @@ function acceptCase() {
   render();
 }
 
+function mountCurrentModal() {
+  app.querySelector('.interview-backdrop')?.remove();
+  app.querySelector('.modal-backdrop')?.remove();
+  if (!state.modal) return;
+  const markup = state.modal === 'interview' ? renderInterviewModal() : renderModal();
+  if (!markup) return;
+  app.insertAdjacentHTML('beforeend', markup);
+  const overlay = app.querySelector('.interview-backdrop, .modal-backdrop');
+  if (overlay) bindActions(overlay);
+}
+
 function openModal(type) {
   state.returnModal = null;
   state.modal = type;
-  render();
+  mountCurrentModal();
 }
 
 function closeModal() {
-  state.modal = state.returnModal || null;
+  const destination = state.returnModal;
   state.returnModal = null;
-  render();
+  if (destination) {
+    state.modal = destination;
+    mountCurrentModal();
+    refreshVisibleClock();
+    return;
+  }
+  state.modal = null;
+  app.querySelector('.interview-backdrop, .modal-backdrop')?.remove();
+  refreshVisibleClock();
 }
-
 function openDiary() {
   openModal('diary');
 }
@@ -250,35 +394,43 @@ function openDiary() {
 function openDiaryFromInterview() {
   state.returnModal = 'interview';
   state.modal = 'diary';
-  render();
+  mountCurrentModal();
 }
 
 function updateTextScale(value) {
   save.textScale = Number(value);
   persist();
   document.documentElement.style.setProperty('--reading-scale', String(save.textScale));
-  render();
 }
 
 function toggleMotion(value) {
   save.reduceMotion = Boolean(value);
   persist();
-  render();
+  app.querySelectorAll('main').forEach((main) => main.classList.toggle('reduce-motion', save.reduceMotion));
 }
 
 function resetProgress() {
-  localStorage.removeItem(STORAGE_KEY);
-  localStorage.removeItem('satyanweshi-phase1-save-v1');
-  Object.assign(save, { ...defaultSave, notes: [], answeredQuestions: [], visitedLocations: [], discoveredClues: [], interviews: [], heardLeads: [], recordedLeads: [], playerNotes: [] });
+  [STORAGE_KEY, ...LEGACY_STORAGE_KEYS].forEach((key) => localStorage.removeItem(key));
+  Object.assign(save, {
+    ...defaultSave,
+    notes: [], answeredQuestions: [], visitedLocations: [], discoveredClues: [], interviews: [],
+    heardLeads: [], recordedLeads: [], playerNotes: [], dayNumber: 1, timeMinutes: DAY_START,
+    clockStarted: false, ending: null
+  });
   state.screen = 'menu';
   state.introIndex = 0;
   state.storyTeaserIndex = 0;
   state.prologueIndex = 0;
+  state.currentLocation = null;
   state.currentSubPlace = null;
   state.activeQuestion = null;
+  state.activeInspection = null;
+  state.interviewCharacter = null;
+  state.interviewMessages = [];
   state.modal = null;
   state.returnModal = null;
-  state.activeInspection = null;
+  state.toast = '';
+  persist();
   render();
 }
 
@@ -291,7 +443,7 @@ function renderMenu() {
         <button class="menu-hotspot diary-hotspot" data-action="diary" aria-label="Open diary" title="Diary"></button>
         <button class="menu-hotspot settings-hotspot" data-action="settings" aria-label="Open settings" title="Settings"></button>
         <button class="menu-hotspot exit-hotspot" data-action="exit" aria-label="Exit game" title="Exit"></button>
-        <div class="menu-credit">A hand-illustrated detective adventure <span>·</span> Phase 02.1</div>
+        <div class="menu-credit">A hand-illustrated detective adventure <span>·</span> Phase 03</div>
       </div>
       <div class="mobile-menu">
         <div class="mobile-menu-art" role="img" aria-label="Byomkesh and Ajit in a vintage study"></div>
@@ -303,7 +455,7 @@ function renderMenu() {
           <button class="primary-button" data-action="start">Start Investigation <span>→</span></button>
           <button class="secondary-button" data-action="diary">Diary</button>
           <button class="secondary-button" data-action="settings">Settings</button>
-          <p class="mobile-footnote">A hand-illustrated detective adventure · Phase 02.1</p>
+          <p class="mobile-footnote">A hand-illustrated detective adventure · Phase 03</p>
         </div>
       </div>
     </main>`;
@@ -418,8 +570,8 @@ function renderPrologue() {
       <header class="game-hud">
         <div class="hud-brand"><span class="brand-symbol">✦</span><div><strong>Satyanweshi</strong><small>The Chiriyakhana Case</small></div></div>
         <div class="hud-actions">
-          <button class="hud-button" data-action="diary"><span>▤</span><small>Diary</small></button>
-          <button class="hud-button" data-action="settings"><span>⚙</span><small>Settings</small></button>
+          <button class="hud-button" data-action="diary">${icon('diary',21)}<small>Diary</small></button>
+          <button class="hud-button" data-action="settings">${icon('settings',21)}<small>Settings</small></button>
         </div>
       </header>
       <div class="scene-location"><span class="location-line"></span><span>BYOMKESH’S RESIDENCE</span><span class="location-line"></span></div>
@@ -458,12 +610,19 @@ function arriveAtColony() {
 
 function enterColonyMap() {
   state.screen = 'map';
-  state.currentLocation = 'main-gate';
-  if (!save.visitedLocations.includes('main-gate')) save.visitedLocations.push('main-gate');
+  state.currentLocation = null;
+  state.currentSubPlace = null;
+  if (!save.clockStarted) {
+    save.clockStarted = true;
+    save.dayNumber = 1;
+    save.timeMinutes = DAY_START;
+    addNote('The investigation clock begins at 8:00 AM. Each day ends at 6:00 PM; the inquiry has three days.', 'Investigation rules');
+  }
   addNote('We have arrived at Golap Colony. The estate map records the bungalow, nursery and several outbuildings.', 'Arrival · Golap Colony');
   persist();
   render();
 }
+
 
 function openLocation(locationId) {
   const location = locations[locationId];
@@ -472,6 +631,10 @@ function openLocation(locationId) {
     showToast(location.lockReason || 'This place is not yet accessible.');
     return;
   }
+  // The first place selected from the map is an arrival, not a paid journey.
+  // Travel time is charged only when moving from an already-entered scene.
+  const isTravelling = Boolean(state.currentLocation) && (state.currentLocation !== locationId || state.currentSubPlace);
+  if (isTravelling && !spendTime(20, `Travelling to ${location.name}`)) return;
   state.currentLocation = locationId;
   state.currentSubPlace = null;
   state.returnModal = null;
@@ -493,6 +656,7 @@ function openSubPlace(subPlaceId) {
     showToast('A conversation and a written field note are needed before this area becomes clear.');
     return;
   }
+  if (!spendTime(15, `Entering ${place.name}`)) return;
   state.currentSubPlace = subPlaceId;
   state.modal = null;
   render();
@@ -520,39 +684,107 @@ function moveLocation(direction) {
 function openInterview(characterId) {
   const character = characters[characterId];
   const scene = getCurrentScene();
-  if (!character || !scene || !(scene.characters || []).includes(characterId)) return;
+  if (!character || !scene || !currentResidents(state.currentLocation, state.currentSubPlace).includes(characterId)) {
+    showToast('This resident is no longer here. Check the time and visit their usual places.');
+    return;
+  }
+  if (!spendTime(5, `Beginning a conversation with ${character.name}`)) return;
+  if (!currentResidents(state.currentLocation, state.currentSubPlace).includes(characterId)) {
+    showToast(`${character.name} has just left. Check the map for their next stop.`);
+    return;
+  }
   state.interviewCharacter = characterId;
   state.interviewMessages = [{ speaker: character.name, text: character.greeting }];
   state.modal = 'interview';
-  render();
+  refreshVisibleClock();
+  app.querySelector('.interview-backdrop')?.remove();
+  app.insertAdjacentHTML('beforeend', renderInterviewModal());
+  const overlay = app.querySelector('.interview-backdrop');
+  if (overlay) bindActions(overlay);
+}
+
+function matchConversationTopic(character, question) {
+  const normalised = String(question || '').toLocaleLowerCase().replace(/[^a-z0-9\s-]/g, ' ');
+  const tokens = new Set();
+  normalised.split(/\s+/).filter(Boolean).forEach((token) => {
+    tokens.add(token);
+    if (token.length > 4 && token.endsWith('ies')) tokens.add(token.slice(0, -3) + 'y');
+    if (token.length > 3 && token.endsWith('s') && !token.endsWith('ss')) tokens.add(token.slice(0, -1));
+  });
+  let best = null;
+  let bestScore = 0;
+  for (const topic of character.topics || []) {
+    let score = 0;
+    for (const key of topic.keys || []) {
+      const needle = key.toLocaleLowerCase();
+      if (needle.includes(' ')) {
+        if (normalised.includes(needle)) score += Math.max(2, needle.split(' ').length);
+      } else if (tokens.has(needle)) {
+        score += needle.length <= 3 ? 1 : 2;
+      }
+    }
+    if (score > bestScore) { best = topic; bestScore = score; }
+  }
+  return best;
 }
 
 function generateLocalResponse(character, question) {
-  const normalised = question.toLowerCase().replace(/[^a-z0-9\s-]/g, ' ');
-  const match = character.topics.find((topic) => topic.keys.some((key) => normalised.includes(key)));
-  return match ? match.response : character.fallback;
+  const topic = matchConversationTopic(character, question);
+  if (!topic) return character.fallback;
+  const priorReplies = state.interviewMessages.filter((message) => message.speaker === character.name).length;
+  const responses = Array.isArray(topic.responses) ? topic.responses : [topic.response].filter(Boolean);
+  if (!responses.length) return character.fallback;
+  return responses[Math.min(Math.max(0, priorReplies - 1), responses.length - 1)];
+}
+
+function appendInterviewMessage(speaker, text) {
+  const history = app.querySelector('.interview-history');
+  if (!history) return;
+  const article = document.createElement('article');
+  article.className = `chat-message ${speaker === 'Byomkesh' ? 'is-player' : ''}`;
+  const name = document.createElement('span');
+  name.textContent = speaker;
+  const body = document.createElement('p');
+  body.textContent = text;
+  article.append(name, body);
+  history.append(article);
+  history.scrollTop = history.scrollHeight;
+}
+
+function refreshVisibleClock() {
+  const existingClock = app.querySelector('.day-clock');
+  if (existingClock) existingClock.outerHTML = renderDayClock();
 }
 
 function sendInterviewQuestion(question) {
   const character = characters[state.interviewCharacter];
   const trimmed = String(question || '').trim();
   if (!character || !trimmed) return;
-  const normalised = trimmed.toLowerCase().replace(/[^a-z0-9\s-]/g, ' ');
-  const matchedTopic = character.topics.find((topic) => topic.keys.some((key) => normalised.includes(key)));
-  const response = matchedTopic ? matchedTopic.response : character.fallback;
+  const matchedTopic = matchConversationTopic(character, trimmed);
+  const response = generateLocalResponse(character, trimmed);
   const activeScene = getCurrentScene();
   state.interviewMessages.push({ speaker: 'Byomkesh', text: trimmed });
   state.interviewMessages.push({ speaker: character.name, text: response });
+  appendInterviewMessage('Byomkesh', trimmed);
+  appendInterviewMessage(character.name, response);
   if (matchedTopic?.lead && !save.heardLeads.includes(matchedTopic.lead)) {
     save.heardLeads.push(matchedTopic.lead);
   }
-  save.interviews.push({ character: character.name, question: trimmed, response, location: activeScene?.name || locations[state.currentLocation].name, date: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) });
+  save.interviews.push({ character: character.name, question: trimmed, response, location: activeScene?.name || locations[state.currentLocation].name, date: formatCaseDate() });
   addNote(`${character.name}: “${response}”`, `Statement · ${activeScene?.name || locations[state.currentLocation].name}`);
   const newLeads = evaluateFieldNotes();
   persist();
-  render();
-  const history = app.querySelector('.interview-history');
-  if (history) history.scrollTop = history.scrollHeight;
+  if (!spendTime(15, `Questioning ${character.name}`)) return;
+  refreshVisibleClock();
+  if (!currentResidents(state.currentLocation, state.currentSubPlace).includes(state.interviewCharacter)) {
+    state.modal = null;
+    state.interviewCharacter = null;
+    app.querySelector('.interview-backdrop')?.remove();
+    showToast(`${character.name} has moved on. Check the map to find where they went.`);
+    return;
+  }
+  const input = app.querySelector('#npc-question');
+  if (input) { input.value = ''; input.focus(); }
   if (newLeads.length) showToast(newLeads[0].unlockMessage);
 }
 
@@ -563,16 +795,18 @@ function inspectObject(objectId) {
   state.activeInspection = { ...object, sceneName: scene.name };
   state.returnModal = null;
   state.modal = 'inspection';
-  if (!save.discoveredClues.includes(object.id)) {
+  const isNewObservation = !save.discoveredClues.includes(object.id);
+  if (isNewObservation) {
     save.discoveredClues.push(object.id);
     addNote(object.note, 'Observation · ' + scene.name);
     persist();
+    if (!spendTime(10, `Examining ${object.title}`)) return;
   }
-  render();
+  mountCurrentModal();
 }
 
 
-function openEvidence() { state.returnModal = null; state.modal = 'evidence'; render(); }
+function openEvidence() { state.returnModal = null; state.modal = 'evidence'; mountCurrentModal(); }
 function findEvidenceItem(objectId) {
   for (const location of Object.values(locations)) {
     const base = (location.objects || []).find((item) => item.id === objectId);
@@ -590,9 +824,56 @@ function openEvidenceDetail(objectId) {
   state.activeInspection = item;
   state.returnModal = 'evidence';
   state.modal = 'inspection';
+  mountCurrentModal();
+}
+function openHint() {
+  if (!spendTime(5, 'Considering Ajit’s hint')) return;
+  state.modal = 'hint';
+  mountCurrentModal();
+}
+
+function beginNextDay() {
+  if (save.dayNumber >= MAX_INVESTIGATION_DAYS) return;
+  save.dayNumber += 1;
+  save.timeMinutes = DAY_START;
+  state.currentLocation = null;
+  state.currentSubPlace = null;
+  state.screen = 'map';
+  state.modal = null;
+  addNote(`Day ${save.dayNumber} begins at 8:00 AM. Residents have returned to their routines.`, `Day ${save.dayNumber} · Morning`);
+  persist();
   render();
 }
-function openHint() { state.modal = 'hint'; render(); }
+
+function restartInvestigation() {
+  resetProgress();
+}
+
+function renderDayEnd() {
+  return `<main class="day-transition-screen${reduceMotionClass()}">
+    <div class="day-transition-art"></div><div class="day-transition-vignette"></div>
+    <div class="day-transition-copy"><p class="eyebrow">GOLAP COLONY · ${formatGameTime()}</p>
+      <div class="day-stamp">DAY ${save.dayNumber} COMPLETE</div>
+      <h1>The lamps are being lit.<br/><em>For today, the colony falls quiet.</em></h1>
+      <div class="ornament-line"><span></span><i>❖</i><span></span></div>
+      <p>Byomkesh closes his notebook. The residents retire to their quarters, and the paths grow dark. Tomorrow, their routines will begin again — but the time to discover the truth is running short.</p>
+      <div class="day-summary"><span>${icon('clock', 18)} Day ${save.dayNumber} ended at 6:00 PM</span><span>${MAX_INVESTIGATION_DAYS - save.dayNumber} day(s) remain after tonight</span></div>
+      <button class="primary-button" data-action="next-day">Rest and begin Day ${save.dayNumber + 1} <span>→</span></button>
+    </div></main>`;
+}
+
+function renderBadEnding() {
+  return `<main class="deadline-ending-screen${reduceMotionClass()}">
+    <div class="day-transition-art deadline-art"></div><div class="day-transition-vignette"></div>
+    <div class="day-transition-copy"><p class="eyebrow">GOLAP COLONY · THIRD EVENING</p>
+      <div class="day-stamp failed-stamp">THE DEADLINE HAS PASSED</div>
+      <h1>Three days have gone by.<br/><em>The truth remains buried.</em></h1>
+      <div class="ornament-line"><span></span><i>❖</i><span></span></div>
+      <p>At six o’clock, the last day of the inquiry comes to an end. The colony closes its doors to further questions. Byomkesh has pieces of the puzzle, but not enough to establish the truth before the trail grows cold.</p>
+      <p class="deadline-note">This is the bad ending for a missed investigation deadline. Your diary and discoveries remain available for review.</p>
+      <div class="ending-actions"><button class="secondary-button" data-action="diary">Review Ajit’s Diary</button><button class="primary-button" data-action="restart-investigation">Restart investigation <span>↻</span></button></div>
+    </div></main>`;
+}
 
 function renderArrival() {
   return `
@@ -616,29 +897,41 @@ function renderMap() {
   const markerHtml = majorLocations.map((location) => {
     const locked = isLocationLocked(location);
     const visited = save.visitedLocations.includes(location.id);
-    return `<button class="map-marker ${locked ? 'is-locked' : ''} ${visited ? 'is-visited' : ''}" style="left:${location.mapPosition.left}%;top:${location.mapPosition.top}%" data-action="${locked ? 'locked-location' : 'location'}" data-id="${location.id}" aria-label="${escapeHtml(location.name)}${locked ? ', not yet accessible' : ', open location'}" title="${escapeHtml(location.name)}${locked ? ' — not yet accessible' : ' — open'}">
-      <span class="marker-pin" aria-hidden="true">${locked ? '×' : (visited ? '✓' : '•')}</span><span class="marker-label">${escapeHtml(location.name)}</span>
+    const residents = currentResidentsAtLocation(location.id);
+    const residentHint = residents.length ? `${residents.length} resident(s) here now` : 'No resident currently here';
+    return `<button class="map-marker ${locked ? 'is-locked' : ''} ${visited ? 'is-visited' : ''}" style="left:${location.mapPosition.left}%;top:${location.mapPosition.top}%" data-action="${locked ? 'locked-location' : 'location'}" data-id="${location.id}" aria-label="${escapeHtml(location.name)}${locked ? ', not yet accessible' : ', open location'}. ${residentHint}." title="${escapeHtml(location.name)} · ${residentHint}">
+      <span class="marker-pin" aria-hidden="true">${locked ? icon('lock', 14) : locationIcon(location.id)}</span><span class="marker-label">${escapeHtml(location.name)}</span><span class="marker-resident-count">${locked ? 'Locked' : residents.length ? `${residents.length} here now` : 'Visit'}</span>
     </button>`;
   }).join('');
   const listHtml = majorLocations.map((location) => {
     const locked = isLocationLocked(location);
-    const names = location.characters.map((id) => characters[id]?.name).filter(Boolean).join(' · ');
+    const residents = currentResidentsAtLocation(location.id);
+    const names = residents.map((id) => characters[id]?.name).filter(Boolean).join(' · ');
     return `<button class="map-list-item ${locked ? 'is-locked' : ''}" data-action="${locked ? 'locked-location' : 'location'}" data-id="${location.id}" ${locked ? 'aria-disabled="true"' : ''} title="${escapeHtml(location.name)}">
-      <span class="map-list-icon" aria-hidden="true">${locked ? '▧' : '⌂'}</span><span class="map-list-copy"><strong>${escapeHtml(location.name)}</strong><small>${escapeHtml(names || location.subtitle)}</small></span><span class="map-list-arrow">${locked ? 'Not yet open' : 'Enter →'}</span>
+      <span class="map-list-icon" aria-hidden="true">${locked ? icon('lock', 18) : locationIcon(location.id)}</span><span class="map-list-copy"><strong>${escapeHtml(location.name)}</strong><small>${escapeHtml(names || (locked ? 'Not yet accessible' : 'No resident here at this hour'))}</small></span><span class="map-list-arrow">${locked ? 'Locked' : 'Enter ' + icon('arrow', 14)}</span>
     </button>`;
   }).join('');
+  const residentScheduleHtml = Object.keys(characters).map((characterId) => {
+    const person = characters[characterId];
+    const place = getCharacterScene(characterId, save.dayNumber, save.timeMinutes, locations, save);
+    const parentPlace = place ? locations[place.locationId] : null;
+    const nestedPlace = place?.subPlaceId ? (parentPlace?.subPlaces || []).find((item) => item.id === place.subPlaceId) : null;
+    const placeName = nestedPlace?.name || parentPlace?.name || 'Not currently available';
+    const portrait = characterPortraits[characterId];
+    return `<div class="schedule-person"><span class="schedule-portrait">${portrait ? `<img src="${asset(portrait)}" alt=""/>` : icon('people',15)}</span><span class="schedule-person-name">${escapeHtml(person.name)}</span><span class="schedule-person-place">${escapeHtml(placeName)}</span></div>`;
+  }).join('');
   return `
-    <main class="estate-map-screen${reduceMotionClass()}">
+    <main class="estate-map-screen time-${getTimePhase()}${reduceMotionClass()}">
       <header class="world-header">
         <div class="world-brand"><span class="brand-symbol">✦</span><div><strong>Satyanweshi</strong><small>The Chiriyakhana Case</small></div></div>
-        <div class="world-actions">
-          <button class="world-action" data-action="diary" aria-label="Open diary" title="Ajit’s Diary"><span>▤</span><small>Diary</small></button>
-          <button class="world-action" data-action="evidence" aria-label="Open evidence satchel" title="Evidence Satchel"><span>⌕</span><small>Evidence</small></button>
-          <button class="world-action" data-action="settings" aria-label="Open settings" title="Settings"><span>⚙</span><small>Settings</small></button>
-          <button class="world-action" data-action="return-menu" aria-label="Return to title menu" title="Title Menu"><span>⌂</span><small>Menu</small></button>
+        <div class="world-actions">${renderDayClock()}
+          <button class="world-action" data-action="diary" aria-label="Open diary" title="Ajit’s Diary">${icon('diary', 21)}<small>Diary</small></button>
+          <button class="world-action" data-action="evidence" aria-label="Open evidence satchel" title="Evidence Satchel">${icon('evidence', 21)}<small>Evidence</small></button>
+          <button class="world-action" data-action="settings" aria-label="Open settings" title="Settings">${icon('settings', 21)}<small>Settings</small></button>
+          <button class="world-action" data-action="return-menu" aria-label="Return to title menu" title="Title Menu">${icon('home', 21)}<small>Menu</small></button>
         </div>
       </header>
-      <section class="map-heading"><p class="eyebrow">THE ESTATE · 17 APRIL 1946</p><h1>Golap Colony</h1><p>Choose a building or garden. New rooms appear when conversations have been considered and recorded.</p></section>
+      <section class="map-heading"><p class="eyebrow">THE ESTATE · ${formatCaseDate().toUpperCase()} · DAY ${save.dayNumber} OF ${MAX_INVESTIGATION_DAYS}</p><h1>Golap Colony</h1><p>Residents follow their daily routines. Check the clock before travelling: the investigation pauses at six in the evening.</p></section>
       <section class="estate-map-layout">
         <div class="estate-map-frame">
           <img src="${asset('estate-map.webp')}" alt="Hand-painted map of Golap Colony with bungalow, nursery, laboratory, animal shed, pond and entrance." />
@@ -647,13 +940,15 @@ function renderMap() {
           <div class="map-caption">NISHANATH SEN’S HORTICULTURAL ESTATE</div>
         </div>
         <aside class="map-places-panel">
-          <div class="places-heading"><span class="tiny-seal">✦</span><div><p class="eyebrow">FIELD DIRECTORY</p><h2>Places to visit</h2></div></div>
+          <div class="places-heading"><span class="tiny-seal">${icon('map',18)}</span><div><p class="eyebrow">FIELD DIRECTORY</p><h2>Places to visit</h2></div></div>
           <div class="map-list">${listHtml}</div>
+          <div class="resident-schedule-panel"><div class="schedule-panel-heading">${icon('people',16)} Residents · ${formatGameTime()}</div>${residentScheduleHtml}</div>
           <div class="map-legend"><span><i class="legend-dot visited"></i> Visited</span><span><i class="legend-dot"></i> Open to visit</span><span><i class="legend-dot locked"></i> Not yet open</span></div>
-          <p class="map-key-explain"><strong>Map key:</strong> A green pin marks a visited place; a cream pin is available; a faded pin is still inaccessible.</p>
+          <p class="map-key-explain"><strong>Map key:</strong> Green means visited; cream means available; faded with a lock means not yet open. Resident counts update with the time of day.</p>
+          <div class="schedule-explainer"><strong>${icon('clock',16)} Daily routine</strong><p>Most residents change places during the day. Travel takes 20 minutes; questioning takes 15 minutes; a first examination takes 10 minutes.</p></div>
         </aside>
       </section>
-      <footer class="world-footer"><span>AJIT’S FIELD NOTE</span><p>“The colony appears peaceful. Yet every path seems to lead to someone with a story.”</p><button class="text-button" data-action="hint">Need a hint?</button></footer>
+      <footer class="world-footer"><span>AJIT’S FIELD NOTE</span><p>“A place may be empty now and occupied an hour later. We should pay attention to the clock.”</p><button class="text-button" data-action="hint">${icon('hint',15)} Need a hint?</button></footer>
     </main>`;
 }
 
@@ -662,19 +957,20 @@ function renderLocation() {
   const location = getCurrentScene();
   if (!parent || !location) return '';
   const isSubPlace = Boolean(state.currentSubPlace);
-  const npcCards = (location.characters || []).map((characterId) => {
+  const residentsHere = currentResidents(state.currentLocation, state.currentSubPlace);
+  const npcCards = residentsHere.map((characterId) => {
     const person = characters[characterId];
     if (!person) return '';
-    const hasPortrait = characterId === 'nishanath';
+    const portrait = characterPortraits[characterId];
     return `<button class="npc-card" data-action="npc" data-id="${characterId}" title="Speak with ${escapeHtml(person.name)}">
-      <span class="npc-avatar ${hasPortrait ? 'has-portrait' : ''}">${hasPortrait ? `<img src="${asset('nishanath-portrait.webp')}" alt=""/>` : escapeHtml(person.initials)}</span>
-      <span class="npc-card-copy"><strong>${escapeHtml(person.name)}</strong><small>${escapeHtml(person.role)}</small></span><span class="npc-chat-mark">Talk ↗</span>
+      <span class="npc-avatar has-portrait">${portrait ? `<img src="${asset(portrait)}" alt="Portrait of ${escapeHtml(person.name)}"/>` : escapeHtml(person.initials)}</span>
+      <span class="npc-card-copy"><strong>${escapeHtml(person.name)}</strong><small>${escapeHtml(person.role)}</small><small class="resident-time-label">Here now · ${formatGameTime()}</small></span><span class="npc-chat-mark">Talk ${icon('arrow',13)}</span>
     </button>`;
   }).join('');
   const visibleObjects = (location.objects || []).filter((object) => !object.unlockLead || isLeadRecorded(object.unlockLead));
   const hotspots = visibleObjects.map((object) => {
     const found = save.discoveredClues.includes(object.id);
-    return `<button class="scene-hotspot ${found ? 'is-found' : ''}" style="left:${object.x}%;top:${object.y}%" data-action="inspect" data-id="${object.id}" aria-label="Examine an object: ${escapeHtml(object.title)}"><span aria-hidden="true">${found ? '✓' : '◉'}</span><small>${found ? 'Recorded' : 'Examine'}</small></button>`;
+    return `<button class="scene-hotspot ${found ? 'is-found' : ''}" style="left:${object.x}%;top:${object.y}%" data-action="inspect" data-id="${object.id}" aria-label="Examine an object: ${escapeHtml(object.title)}"><span aria-hidden="true">${found ? icon('evidence',16) : icon('search',16)}</span><small>${found ? 'Recorded' : 'Examine · 10m'}</small></button>`;
   }).join('');
   const connectedCount = (parent.connections || []).filter((id) => locations[id] && !isLocationLocked(locations[id])).length;
   const unlockedSubPlaces = getUnlockedSubPlaces(parent.id);
@@ -683,16 +979,17 @@ function renderLocation() {
       <span class="subplace-mark">↳</span><span><strong>${escapeHtml(place.name)}</strong><small>${escapeHtml(place.subtitle)}</small></span><b>Explore →</b>
     </button>`).join('');
   return `
-    <main class="location-screen${reduceMotionClass()}">
+    <main class="location-screen time-${getTimePhase()}${reduceMotionClass()}">
       <div class="location-art" style="background-image:url('${asset(location.image)}')"></div>
       <div class="location-vignette"></div>
       <header class="world-header location-header">
         <div class="world-brand"><span class="brand-symbol">✦</span><div><strong>Satyanweshi</strong><small>The Chiriyakhana Case</small></div></div>
         <div class="world-actions">
-          <button class="world-action" data-action="map" aria-label="Open colony map" title="Colony Map"><span>⌖</span><small>Map</small></button>
-          <button class="world-action" data-action="diary" aria-label="Open diary" title="Ajit’s Diary"><span>▤</span><small>Diary</small></button>
-          <button class="world-action" data-action="evidence" aria-label="Open evidence satchel" title="Evidence Satchel"><span>⌕</span><small>Evidence</small></button>
-          <button class="world-action" data-action="hint" aria-label="Ask Ajit for a hint" title="Ajit’s Hint"><span>✧</span><small>Hint</small></button>
+          ${renderDayClock()}
+          <button class="world-action" data-action="map" aria-label="Open colony map" title="Colony Map">${icon('map',21)}<small>Map</small></button>
+          <button class="world-action" data-action="diary" aria-label="Open diary" title="Ajit’s Diary">${icon('diary',21)}<small>Diary</small></button>
+          <button class="world-action" data-action="evidence" aria-label="Open evidence satchel" title="Evidence Satchel">${icon('evidence',21)}<small>Evidence</small></button>
+          <button class="world-action" data-action="hint" aria-label="Ask Ajit for a hint" title="Ajit’s Hint">${icon('hint',21)}<small>Hint</small></button>
         </div>
       </header>
       <div class="location-title"><span class="title-rule"></span><div><p class="eyebrow">${isSubPlace ? escapeHtml(parent.name.toUpperCase()) + ' · SIDE AREA' : 'GOLAP COLONY'}</p><h1>${escapeHtml(location.name)}</h1><p>${escapeHtml(location.subtitle || parent.subtitle)}</p></div><span class="title-rule"></span></div>
@@ -702,9 +999,9 @@ function renderLocation() {
         : `<button class="scene-arrow scene-arrow-left" data-action="move-location" data-direction="prev" aria-label="Previous connected location" title="Previous connected place">‹</button><button class="scene-arrow scene-arrow-right" data-action="move-location" data-direction="next" aria-label="Next connected location" title="Next connected place">›</button>`}
       <section class="location-bottom">
         <div class="location-description"><span class="tiny-seal">✦</span><p>${escapeHtml(location.description)}</p></div>
-        <div class="exploration-key"><span><b>◉</b> Examine a detail</span><span><b>✓</b> Already recorded</span><span><b>↳</b> Newly opened area</span></div>
+        <div class="exploration-key"><span><b>${icon('evidence',14)}</b> Examine · 10 min</span><span><b>✓</b> Recorded</span><span><b>${icon('people',14)}</b> Talk · 15 min / question</span><span><b>${icon('map',14)}</b> Travel · 20 min</span></div>
         ${subPlaceHtml ? `<div class="subplace-dock"><div class="dock-heading"><span>FURTHER PLACES REVEALED</span><small>${unlockedSubPlaces.length} newly accessible</small></div><div class="subplace-list">${subPlaceHtml}</div></div>` : ''}
-        <div class="people-dock"><div class="dock-heading"><span>PEOPLE HERE</span><small>${(location.characters || []).length} available</small></div><div class="npc-list">${npcCards || '<p class="no-people">No one is visible here at the moment. Look around, or return later.</p>'}</div></div>
+        <div class="people-dock"><div class="dock-heading"><span>PEOPLE HERE</span><small>${residentsHere.length} present at ${formatGameTime()}</small></div><div class="npc-list">${npcCards || '<p class="no-people">No one is present at this hour. Check the estate map and return when their routine brings them here.</p>'}</div></div>
         <div class="location-bottom-actions"><span>${connectedCount} connected places · ${isSubPlace ? 'inside a newly opened area' : 'use the arrows to travel'}</span><button class="text-button" data-action="${isSubPlace ? 'return-parent' : 'map'}">${isSubPlace ? 'Return to main location ↗' : 'Open estate map ↗'}</button></div>
       </section>
     </main>`;
@@ -713,14 +1010,25 @@ function renderLocation() {
 function renderInterviewModal() {
   const person = characters[state.interviewCharacter];
   if (!person) return '';
-  const messages = state.interviewMessages.map((message) => `<article class="chat-message ${message.speaker === 'Byomkesh' ? 'is-player' : ''}"><span>${escapeHtml(message.speaker)}</span><p>${escapeHtml(message.text)}</p></article>`).join('');
-  const suggestions = ['Tell me about the colony’s routine.', 'What happened near the bungalow?', 'What did you notice that evening?'];
-  return `<div class="modal-backdrop interview-backdrop" data-action="modal-backdrop"><section class="interview-card" role="dialog" aria-modal="true" aria-label="Interview ${escapeHtml(person.name)}">
-    <div class="interview-top"><div class="interview-avatar">${escapeHtml(person.initials)}</div><div><p class="eyebrow">CONVERSATION · ${escapeHtml(person.tone.toUpperCase())}</p><h2>${escapeHtml(person.name)}</h2><small>${escapeHtml(person.role)}</small></div><button class="modal-close" data-action="close-modal" aria-label="Close interview">×</button></div>
-    <div class="interview-history">${messages}</div>
-    <div class="suggestion-row">${suggestions.map((text) => `<button class="suggestion-chip" data-action="interview-suggestion" data-question="${escapeHtml(text)}">${escapeHtml(text)}</button>`).join('')}</div>
-    <form class="interview-form" id="npc-question-form"><input id="npc-question" name="question" autocomplete="off" placeholder="Ask your own question…" aria-label="Type a question"/><button class="send-question" type="submit" aria-label="Send question">↗</button></form>
-    <div class="interview-bottom-help"><p class="interview-footnote">A conversation may reveal a lead, but it will not open a new area by itself. Record what you think the answer suggests.</p><button class="secondary-button note-from-interview" data-action="note-interview">Write in Ajit’s Diary ↗</button></div>
+  const scene = getCurrentScene();
+  const messages = state.interviewMessages.map((message) => `<article class="chat-message ${message.speaker === 'Byomkesh' ? 'is-player' : 'is-resident'}"><span>${escapeHtml(message.speaker === 'Byomkesh' ? 'Byomkesh asks' : person.name)}</span><p>${escapeHtml(message.text)}</p></article>`).join('');
+  const suggestionSets = {
+    nishanath: ['What exactly was thrown into the compound?', 'When did it first happen?', 'You mentioned Sunayana. Why do you suspect her?'],
+    bijoy: ['How does a usual morning in the nursery go?', 'Has your uncle been worried for long?', 'Do the residents get along?'],
+    mukul: ['Who do you see most often during the day?', 'Have you noticed anyone behaving differently?', 'Did you hear anything unusual at night?'],
+    panugopal: ['Can you show me where you heard it?', 'Was it during the day or at night?', 'Was anyone else nearby?'],
+    brajadas: ['What work takes you around the estate?', 'When do you usually visit the animal shed?', 'Have you seen anyone near the bungalow at night?'],
+    nepal: ['What sort of work do you do in the laboratory?', 'How are your records arranged?', 'Have you disagreed with Nishanath recently?'],
+    'dr-das': ['When do you usually play the sitar?', 'Do you practise every evening?', 'How long have you lived in the colony?'],
+    banalakshmi: ['What work are you doing today?', 'How long have you been at the colony?', 'Did you know Sunayana?']
+  };
+  const suggestions = suggestionSets[state.interviewCharacter] || ['How long have you lived here?', 'What do you usually do during the day?', 'Have you noticed anything unusual?'];
+  return `<div class="modal-backdrop interview-backdrop" data-action="modal-backdrop"><section class="interview-card" role="dialog" aria-modal="true" aria-label="Speak with ${escapeHtml(person.name)}">
+    <div class="interview-top"><div class="interview-avatar character-model">${characterPortraits[state.interviewCharacter] ? `<img src="${asset(characterPortraits[state.interviewCharacter])}" alt="Portrait of ${escapeHtml(person.name)}"/>` : escapeHtml(person.initials)}</div><div><p class="eyebrow">${escapeHtml(scene?.name || 'GOLAP COLONY').toUpperCase()} · A PRIVATE WORD</p><h2>${escapeHtml(person.name)}</h2><small>${escapeHtml(person.role)}</small><small class="interview-time-cost">A few minutes pass as you talk. Each question takes 15 minutes.</small></div><button class="modal-close" data-action="close-modal" aria-label="Close conversation">×</button></div>
+    <div class="interview-history" aria-live="polite">${messages}</div>
+    <div class="suggestion-row"><span class="suggestion-label">You might ask</span>${suggestions.map((text) => `<button class="suggestion-chip" data-action="interview-suggestion" data-question="${escapeHtml(text)}">${escapeHtml(text)}</button>`).join('')}</div>
+    <form class="interview-form" id="npc-question-form"><input id="npc-question" name="question" autocomplete="off" placeholder="Ask ${escapeHtml(person.name.split(' ')[0])} something…" aria-label="Type your question"/><button class="send-question" type="submit" aria-label="Ask question">↗</button></form>
+    <div class="interview-bottom-help"><p class="interview-footnote">Ajit is keeping the important details. Add your own thought to the diary when something catches your attention.</p><button class="secondary-button note-from-interview" data-action="note-interview">Write in Ajit’s Diary ↗</button></div>
   </section></div>`;
 }
 
@@ -733,7 +1041,7 @@ function renderModal() {
     title = 'Ajit’s Diary';
     const notesHtml = save.notes.length
       ? `<div class="diary-list">${save.notes.map((note, index) => `<article class="diary-entry"><div class="diary-entry-top"><span>NOTE ${String(index + 1).padStart(2, '0')}</span><time>${escapeHtml(note.date)}</time></div><h3>${escapeHtml(note.label)}</h3><p>${escapeHtml(note.text)}</p></article>`).join('')}</div>`
-      : `<div class="empty-diary"><div class="empty-diary-icon">✧</div><h3>The notebook is still empty.</h3><p>As the investigation begins, important observations and statements will be recorded here.</p></div>`;
+      : `<div class="empty-diary"><div class="empty-diary-icon">${icon('diary',26)}</div><h3>The notebook is still empty.</h3><p>As the investigation begins, important observations and statements will be recorded here.</p></div>`;
     const leadStatus = save.heardLeads.length
       ? `<div class="lead-status-list">${save.heardLeads.map((leadId) => { const lead = investigationLeads[leadId]; const recorded = save.recordedLeads.includes(leadId); return lead ? `<div class="lead-status ${recorded ? 'is-recorded' : ''}"><span>${recorded ? '✓' : '…'}</span><div><strong>${recorded ? 'Field insight recorded' : 'Conversation detail to consider'}</strong><small>${recorded ? escapeHtml(lead.title) : 'You heard something worth thinking about. Write your own note to preserve it.'}</small></div></div>` : ''; }).join('')}</div>`
       : `<p class="diary-prompt-note">As you question residents, note what their answers suggest. A conversation alone will not open every part of the estate.</p>`;
@@ -753,14 +1061,14 @@ function renderModal() {
       ...(location.subPlaces || []).flatMap((place) => (place.objects || []).map((object) => ({ ...object, location: place.name })))
     ]);
     const collected = allItems.filter((object) => save.discoveredClues.includes(object.id));
-    content = collected.length ? `<p class="modal-intro-note">Select an observation to reopen its field record. A symbol alone is never the whole clue.</p><div class="evidence-grid">${collected.map((item) => `<button class="evidence-card" data-action="inspect-evidence" data-id="${item.id}" aria-label="Open evidence record: ${escapeHtml(item.title)}"><span class="evidence-seal" aria-hidden="true">◉</span><div><h3>${escapeHtml(item.title)}</h3><small>${escapeHtml(item.location)} · Recorded observation</small><p>${escapeHtml(item.description)}</p><strong class="evidence-open-label">Open field record →</strong></div></button>`).join('')}</div>` : `<div class="empty-diary"><div class="empty-diary-icon">◉</div><h3>No observations recorded yet.</h3><p>Visit a place and use the small “Examine” markers to inspect details. Your findings will be listed here.</p></div>`;
+    content = collected.length ? `<p class="modal-intro-note">Select an observation to reopen its field record. A symbol alone is never the whole clue.</p><div class="evidence-grid">${collected.map((item) => `<button class="evidence-card" data-action="inspect-evidence" data-id="${item.id}" aria-label="Open evidence record: ${escapeHtml(item.title)}"><span class="evidence-seal" aria-hidden="true">${icon('evidence',20)}</span><div><h3>${escapeHtml(item.title)}</h3><small>${escapeHtml(item.location)} · Recorded observation</small><p>${escapeHtml(item.description)}</p><strong class="evidence-open-label">Open field record →</strong></div></button>`).join('')}</div>` : `<div class="empty-diary"><div class="empty-diary-icon">${icon('evidence',26)}</div><h3>No observations recorded yet.</h3><p>Visit a place and use the small “Examine” markers to inspect details. Your findings will be listed here.</p></div>`;
   } else if (state.modal === 'hint') {
     title = 'A Thought from Ajit';
     const hint = hintByLocation[state.currentLocation] || 'Look around carefully and speak to the people who are available.';
     content = `<div class="hint-content"><span class="hint-seal">✦</span><p>${escapeHtml(hint)}</p><small>Hints suggest a line of inquiry; they do not reveal the solution.</small></div>`;
   } else if (state.modal === 'inspection') {
     title = state.activeInspection?.title || 'Observation';
-    content = `<div class="inspection-content"><div class="inspection-type">OBJECT EXAMINATION · ${escapeHtml(state.activeInspection?.sceneName || locations[state.currentLocation]?.name || 'FIELD NOTE')}</div><span class="inspection-icon" aria-hidden="true">◉</span><p>${escapeHtml(state.activeInspection?.description || '')}</p><div class="saved-note">✓ Observation recorded in Ajit’s Diary and Evidence Satchel.</div><p class="inspection-guidance">This is an observation, not a conclusion. Compare it with what people have told you.</p></div>`;
+    content = `<div class="inspection-content"><div class="inspection-type">OBJECT EXAMINATION · ${escapeHtml(state.activeInspection?.sceneName || locations[state.currentLocation]?.name || 'FIELD NOTE')}</div><span class="inspection-icon" aria-hidden="true">${icon('search',22)}</span><p>${escapeHtml(state.activeInspection?.description || '')}</p><div class="saved-note">✓ Observation recorded in Ajit’s Diary and Evidence Satchel.</div><p class="inspection-guidance">This is an observation, not a conclusion. Compare it with what people have told you.</p></div>`;
   } else if (state.modal === 'interview') {
     return renderInterviewModal();
   } else if (state.modal === 'exit') {
@@ -792,14 +1100,19 @@ function render() {
     'chapter-end': renderChapterEnd,
     arrival: renderArrival,
     map: renderMap,
-    location: renderLocation
+    location: renderLocation,
+    'day-end': renderDayEnd,
+    'bad-ending': renderBadEnding
   };
   app.innerHTML = `${(views[state.screen] || renderMenu)()}${renderModal()}${renderToast()}`;
   bindActions();
 }
 
-function bindActions() {
-  app.querySelectorAll('[data-action]').forEach((element) => {
+function bindActions(root = app) {
+  const actionElements = [];
+  if (root.matches?.('[data-action]')) actionElements.push(root);
+  actionElements.push(...root.querySelectorAll('[data-action]'));
+  actionElements.forEach((element) => {
     element.addEventListener('click', (event) => {
       const action = element.dataset.action;
       const id = element.dataset.id;
@@ -817,10 +1130,12 @@ function bindActions() {
       if (action === 'skip-story-teaser') skipStoryTeaser();
       if (action === 'prologue-next') nextPrologue();
       if (action === 'question') chooseQuestion(id);
-      if (action === 'back-questions') { state.activeQuestion = 'questions'; render(); }
+      if (action === 'back-questions') { state.activeQuestion = 'questions'; updatePrologueDialogue(); }
       if (action === 'accept-case') acceptCase();
       if (action === 'return-menu') { state.screen = 'menu'; render(); }
       if (action === 'reset-progress') resetProgress();
+      if (action === 'next-day') beginNextDay();
+      if (action === 'restart-investigation') restartInvestigation();
       if (action === 'arrive-colony') arriveAtColony();
       if (action === 'enter-colony-map') enterColonyMap();
       if (action === 'location') openLocation(id);
@@ -839,23 +1154,23 @@ function bindActions() {
     });
   });
 
-  const interviewForm = app.querySelector('#npc-question-form');
+  const interviewForm = root.querySelector('#npc-question-form');
   if (interviewForm) interviewForm.addEventListener('submit', (event) => {
     event.preventDefault();
-    const input = app.querySelector('#npc-question');
+    const input = root.querySelector('#npc-question');
     const question = input?.value || '';
     if (question.trim()) sendInterviewQuestion(question);
   });
 
-  const fieldNoteForm = app.querySelector('#field-note-form');
+  const fieldNoteForm = root.querySelector('#field-note-form');
   if (fieldNoteForm) fieldNoteForm.addEventListener('submit', (event) => {
     event.preventDefault();
-    recordFieldNote(app.querySelector('#field-note-input')?.value || '');
+    recordFieldNote(root.querySelector('#field-note-input')?.value || '');
   });
 
-  const textSize = app.querySelector('#text-size');
+  const textSize = root.querySelector('#text-size');
   if (textSize) textSize.addEventListener('change', (event) => updateTextScale(event.target.value));
-  const reduceMotion = app.querySelector('#reduce-motion');
+  const reduceMotion = root.querySelector('#reduce-motion');
   if (reduceMotion) reduceMotion.addEventListener('change', (event) => toggleMotion(event.target.checked));
 }
 

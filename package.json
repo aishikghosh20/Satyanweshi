@@ -1,8 +1,8 @@
 {
   "name": "satyanweshi-chiriyakhana",
-  "version": "0.2.1",
+  "version": "0.3.1",
   "private": true,
-  "description": "Phase 2.1: suspense opening and investigation-led discovery for Satyanweshi",
+  "description": "Phase 3.1: map layout, dialogue presentation and interaction polish for Satyanweshi.",
   "scripts": {
     "dev": "node server.js",
     "start": "node server.js"
