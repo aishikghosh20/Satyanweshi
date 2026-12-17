@@ -67,3 +67,7 @@ Open <http://localhost:4173>.
 - Save key bumped to v4 so v0.3.0 progress migrates safely.
 
 NPC dialogue remains locally scripted and topic-matched in this build; it is not a live LLM connection.
+
+
+## Superseded timing values (v0.3.2)
+The action costs above describe the initial Phase 3 timing and have been replaced by the faster pacing introduced in `PHASE_3_2_CHANGES.md`: travel 10m, side-place entry 4m, each interview question 5m, first-time examination 3m, field note 2m and hint 1m. Opening an interview is free. The three-day 8:00 AM–6:00 PM deadline remains unchanged.

@@ -1,47 +1,47 @@
-# Satyanweshi — The Chiriyakhana Case
+# SATYANWESHI — The Chiriyakhana Case
 
-A browser-based, hand-illustrated Bengali detective visual novel starring Byomkesh Bakshi. The game is being developed in phases around one continuous story: *Chiriyakhana*.
+**Final playable MVP · v1.0.0**
 
-## Phase 3.1: Interaction and presentation fixes
+A browser-based, hand-illustrated Bengali detective visual novel inspired by Sharadindu Bandyopadhyay's *Chiriyakhana*. The player investigates Golap Colony as Byomkesh Bakshi: exploring locations, questioning residents, recording field notes, collecting evidence, connecting deductions and making a final accusation.
 
-The latest build addresses the first play-test issues: the Main Gate is no longer pre-marked as visited, the map directory is constrained to the map viewport, NPC conversations use character-specific and more natural dialogue, and opening or advancing dialogue no longer rebuilds the entire scene. Existing v0.3.0 saves are migrated automatically to the corrected save format.
+This is the consolidated final MVP build for local play and team demonstration. It is not a scene-by-scene adaptation of every chapter in the novella; the investigation and deduction paths are a deliberately scoped game adaptation.
 
-## Phase 3: Character Models and Daily Investigation Clock
+## What is in this release
 
-Phase 3 extends the existing single-story investigation with illustrated resident models, daily schedules and a timed investigation window.
+### Story and presentation
+- Illustrated title screen and Byomkesh introduction.
+- Suspense-led transition into Nishanath Sen's case briefing.
+- One continuous case: *Chiriyakhana* — no multiple-case archive.
+- Hand-drawn Bengali storybook art direction with watercolor textures and ink outlines.
+- Consistent palette: aged cream, sepia, maroon, terracotta, muted indigo, botanical green and ochre.
+- Display type: Cormorant Garamond. Reading and Bengali type: Hind Siliguri, with system fallbacks.
 
-### What is playable
-- Individual illustrated models for all major Golap Colony residents.
-- A three-day investigation clock: 8:00 AM to 6:00 PM each day.
-- Day-specific resident schedules; characters move as in-game time advances.
-- A live resident directory on the estate map showing where each character is now.
-- Action time costs: travel (20m), enter a side area (15m), begin interview (5m), each question (15m), first-time examine (10m), write a field note (10m), hint (5m).
-- A dusk transition after Day 1 and Day 2; reaching 6:00 PM on Day 3 triggers the deadline bad ending.
-- Clearer inline SVG icons with visible labels and accessible names.
-- Illustrated title menu and Byomkesh/Ajit introduction.
-- Nishanath Sen’s opening case briefing and optional questions.
-- Arrival interstitial for Golap Colony.
-- Interactive illustrated estate map with location markers and a field directory.
-- Bungalow, rose nursery, animal shed, Nepal Gupta’s laboratory and Dr. Das’s quarters.
-- Directional navigation between connected locations.
-- Character presence at different locations, recalculated from the current in-game day and time.
-- Object hotspots labelled “Examine” and inspection records.
-- Evidence Satchel entries are clickable; selecting an item opens its full field record.
-- Character interview overlay with free-text questions, character-specific conversational responses and tailored question suggestions.
-- NPC dialogue is presented as visual-novel narration rather than alternating chat bubbles; new lines append without rebuilding the location scene.
-- Opening/closing diary, evidence, hint and settings panels preserves the underlying location view.
-- The Main Gate begins as available but unvisited; it is marked visited only after the player enters it. Legacy save data is corrected automatically.
-- The first location selected after arriving at the colony is not charged as an inter-location journey; subsequent travel is charged normally.
-- The estate directory and resident schedule now scroll within a balanced panel to avoid leaving a large empty area beneath the map.
-- Conversation leads require a player-written field note before new areas unlock.
-- Six discoverable sub-areas appear inside their parent locations after matching conversations and notes.
-- Ajit’s Diary, Evidence Satchel, map-key explanations and contextual hints.
-- Suspenseful animated story teaser with rain, camera drift, lantern flicker and reduced-motion support.
-- Local save using browser `localStorage`, with migration from the earlier Phase 2 and v0.3.0 saves.
+### Exploration
+- Illustrated Golap Colony estate map.
+- Clickable locations and connected viewpoints.
+- Room-to-room navigation, object examination and progressive side-area unlocks.
+- Individual portraits for the colony residents.
+- Character schedules that change with the in-game day and time.
 
-### Run locally in VS Code
+### Investigation
+- Three-day investigation, with each day ending at 6:00 PM.
+- Faster investigation pacing for travel, interviews, examination, hints and field notes.
+- Ajit's Diary for statements, observations and player-written field notes.
+- Evidence Satchel for inspected objects and observations.
+- Field-note-gated leads and additional areas.
+- A deterministic deduction board and final accusation covering culprit, accomplice and motive.
+- Good, neutral, bad-accusation and bad-deadline resolutions.
 
-**Requirements:** Node.js 18 or newer. No `npm install` is needed.
+### Conversations
+- Optional Gemini-powered resident conversations through a local Node server.
+- Character-specific knowledge, voice, manners and guarded revelations.
+- English, Bengali-script and transliterated-Bengali input guidance.
+- Recent conversation memory and a built-in authored fallback when AI is not configured or unavailable.
+- The game controller—not the language model—owns evidence, unlocks, character schedules, deductions and endings.
+
+## Run locally in VS Code
+
+**Requirements:** Node.js 18 or newer. No package installation is required; the project uses Node built-ins.
 
 1. Extract the ZIP.
 2. Open the `Satyanweshi_Chiriyakhana_Game` folder in VS Code.
@@ -52,64 +52,90 @@ Phase 3 extends the existing single-story investigation with illustrated residen
    npm run dev
    ```
 
-5. Open <http://localhost:4173>.
+5. Open <http://localhost:4173> in a browser.
 
-On Windows, double-click `start.bat`. Stop the server with `Ctrl+C`.
+On Windows, you can double-click `start.bat`. Stop the server with `Ctrl+C`.
 
-## Controls
-- Click map markers or the location directory to enter a place.
-- Use the left/right arrows or keyboard arrow keys to move between connected locations.
-- Click the “Examine” markers to inspect objects; recorded observations can be reopened from Evidence.
-- Click a character card to begin an interview.
-- Use Map, Diary, Evidence and Hint in the top bar.
+## Optional: enable live AI dialogue
 
-## Visual system (kept consistent across phases)
-- **Art:** hand-drawn Bengali storybook illustration, ink outlines and watercolor textures.
-- **Palette:** aged cream, sepia, maroon, terracotta, muted indigo, botanical green and ochre.
-- **Display font:** Cormorant Garamond.
-- **Reading/Bengali font:** Hind Siliguri, with local serif fallbacks.
-- **UI language:** parchment panels, thin ink borders, small floral/ornamental details and restrained motion.
+The game is fully navigable without an API key and uses its built-in story dialogue in offline mode. To enable live conversations:
 
-Web fonts load from Google Fonts when an internet connection is available. The game remains usable with system fallback fonts offline.
+1. Create a Gemini API key in [Google AI Studio](https://aistudio.google.com/app/apikey).
+2. Copy `.env.example` to `.env` in the project root.
+3. Add your key:
+
+   ```env
+   GEMINI_API_KEY=your_key_here
+   GEMINI_MODEL=gemini-3.8-flash
+   PORT=4173
+   ```
+
+4. Save `.env` and restart `npm run dev`.
+5. Check Settings or the interview header for the dialogue-service status.
+
+The key is read by the local Node server and is not included in browser JavaScript. Keep `.env` private and do not commit it. API usage may incur cost or be subject to quotas. The configured default model is listed by Google's Interactions API documentation as a supported model. See [Interactions API model reference](https://docs.cloud.google.com/gemini-enterprise-agent-platform/reference/models/interactions-api) and [Gemini 3.8 Flash model page](https://docs.cloud.google.com/gemini/platform/models/gemini/3-8-flash).
+
+## Tests and verification
+
+Run the full local test suite:
+
+```bash
+npm test
+```
+
+Run syntax checks and the test suite together:
+
+```bash
+npm run verify
+```
+
+Tests cover deduction prerequisites, evidence/lead relationships, final-ending classification, dialogue prompt boundaries, character knowledge restrictions, structured model output, server routes, offline fallback, and protection of server and environment files. Live Gemini responses are not tested unless you configure your own API key.
+
+## Controls and play tips
+
+- Click location markers or the location directory to travel.
+- Use the left/right arrows or keyboard arrow keys to move between connected viewpoints.
+- Select a person to begin or resume an interview.
+- Type questions in English, বাংলা or transliterated Bengali.
+- Use **Examine** hotspots to inspect objects.
+- Open **Diary** to record what you believe a conversation or observation means. Some sub-areas require a relevant recorded field note.
+- Open **Evidence** to review discoveries, then use **Deduction** to test evidence relationships.
+- Use **Map**, **Diary**, **Evidence** and **Hints** to manage the investigation.
+- The case progress is saved in the browser. Use **Settings → Reset** for a fresh run. This clears local progress in that browser.
 
 ## Project structure
 
 ```text
 Satyanweshi_Chiriyakhana_Game/
-├── assets/
-│   ├── characters/        # Individual resident portrait models
-│   ├── title-screen.png
-│   ├── estate-map.png / estate-map.webp
-│   ├── location-*.webp
-│   ├── study-background.png
-│   ├── prologue-scene.png
-│   └── portraits and evidence artwork
+├── assets/                    # Backgrounds, map and character portraits
+├── server/
+│   └── dialogue-engine.js     # Gemini prompt, character knowledge and output parser
 ├── src/
-│   ├── main.js          # screen flow, action time costs and game clock
-│   ├── story.js         # opening story and client briefing
-│   ├── world.js         # locations, NPC dialogue, objects and hints
-│   ├── cast.js          # individual portraits and resident day schedules
-│   ├── icons.js         # consistent inline SVG icon set
-│   └── styles.css       # shared visual design system
-├── PHASE_1_SCOPE.md
-├── PHASE_2_SCOPE.md
-├── PHASE_2_1_CHANGES.md
-├── PHASE_3_SCOPE.md
-├── ART_STYLE_GUIDE.md
-├── INTRO_ANIMATION_PROMPT.md
+│   ├── main.js                # Screens, save state, clock, UI and game flow
+│   ├── story.js               # Opening story and client briefing
+│   ├── world.js               # Locations, residents, leads, clues and fallback dialogue
+│   ├── cast.js                # Portraits and character schedules
+│   ├── icons.js               # Consistent inline SVG icon set
+│   ├── deduction.js           # Deterministic evidence and ending rules
+│   └── styles.css             # Shared visual design system
+├── test/                      # Dialogue, deduction and server tests
+├── .env.example
+├── .gitignore
 ├── index.html
 ├── package.json
 ├── server.js
 └── start.bat
 ```
 
-## Current limitations
-- Resident routines and the three-day deadline are game systems designed for this adaptation; exact hour-by-hour schedules are not sourced story facts.
-- The day-three deadline ending is implemented; the full good/neutral deduction endings are still a later phase.
-- NPC responses are local topic-matched scripts, not AI-generated yet. This allows the phase to run without an API key.
-- Resident schedules currently repeat a small set of day-specific routines; later story chapters can introduce one-off schedule changes and scripted absences.
-- The tailoring room and several side areas unlock only after the player has both heard a relevant lead and written it into the diary.
-- Hotspot inspection, notes and collected observations are implemented; the full clue-pairing board and good/neutral resolution endings remain future phases. The deadline bad ending is implemented.
-- No voice acting, soundtrack or separately generated intro video is bundled.
+## Known limitations
 
-See `PHASE_1_SCOPE.md`, `PHASE_2_SCOPE.md`, `PHASE_2_1_CHANGES.md`, `PHASE_3_SCOPE.md`, `ART_STYLE_GUIDE.md` and `INTRO_ANIMATION_PROMPT.md` for the current design decisions.
+- The story is a focused MVP adaptation, not a fully playable, chapter-by-chapter version of the complete novella.
+- Live AI dialogue needs an internet connection, a valid Gemini API key and available quota. The built-in dialogue fallback remains available.
+- AI dialogue is text-only; voice acting and speech synthesis are not bundled.
+- Character schedules, knowledge boundaries, clues, progressive room unlocks and endings are authored game rules. They are not generated dynamically by AI.
+- The deduction board uses a small set of authored reasoning links. It is not a free-form logic solver.
+- Google Fonts load online when available; system fallbacks are used offline.
+
+## Design notes
+
+See `ART_STYLE_GUIDE.md`, `INTRO_ANIMATION_PROMPT.md` and the `PHASE_*` notes for the game's visual rules and implementation history. The consolidated release checklist is in `FINAL_RELEASE_NOTES.md`.

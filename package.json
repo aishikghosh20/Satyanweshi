@@ -1,10 +1,13 @@
 {
   "name": "satyanweshi-chiriyakhana",
-  "version": "0.3.1",
+  "version": "1.0.0",
   "private": true,
-  "description": "Phase 3.1: map layout, dialogue presentation and interaction polish for Satyanweshi.",
+  "description": "Final playable MVP: the illustrated Bengali detective visual novel The Chiriyakhana Case.",
   "scripts": {
     "dev": "node server.js",
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test",
+    "verify": "npm run check:syntax && npm test",
+    "check:syntax": "node --check server.js && node --check server/dialogue-engine.js && node --check src/main.js && node --check src/story.js && node --check src/world.js && node --check src/cast.js && node --check src/icons.js && node --check src/deduction.js"
   }
 }
