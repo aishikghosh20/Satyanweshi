@@ -1,8 +1,8 @@
 {
   "name": "satyanweshi-chiriyakhana",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
-  "description": "Phase 2: interactive Golap Colony map and point-and-click investigation for Satyanweshi",
+  "description": "Phase 2.1: suspense opening and investigation-led discovery for Satyanweshi",
   "scripts": {
     "dev": "node server.js",
     "start": "node server.js"

@@ -2,7 +2,7 @@
 
 A browser-based, hand-illustrated Bengali detective visual novel starring Byomkesh Bakshi. The game is being developed in phases around one continuous story: *Chiriyakhana*.
 
-## Phase 2: Golap Colony Exploration
+## Phase 2.1: Suspense and Investigation-Led Discovery
 
 Phase 2 continues from the Phase 1 case-acceptance screen and adds the first navigable investigation area.
 
@@ -14,10 +14,14 @@ Phase 2 continues from the Phase 1 case-acceptance screen and adds the first nav
 - Bungalow, rose nursery, animal shed, Nepal Gupta’s laboratory and Dr. Das’s quarters.
 - Directional navigation between connected locations.
 - Character presence at different locations.
-- Object hotspots and inspection notes.
+- Object hotspots labelled “Examine” and inspection records.
+- Evidence Satchel entries are clickable; selecting an item opens its full field record.
 - Character interview overlay with free-text questions and character-specific local responses.
-- Ajit’s Diary, Evidence Satchel and contextual hints.
-- Local save using browser `localStorage`.
+- Conversation leads require a player-written field note before new areas unlock.
+- Six discoverable sub-areas appear inside their parent locations after matching conversations and notes.
+- Ajit’s Diary, Evidence Satchel, map-key explanations and contextual hints.
+- Suspenseful animated story teaser with rain, camera drift, lantern flicker and reduced-motion support.
+- Local save using browser `localStorage`, with migration from the earlier Phase 2 save.
 
 ### Run locally in VS Code
 
@@ -39,7 +43,7 @@ On Windows, double-click `start.bat`. Stop the server with `Ctrl+C`.
 ## Controls
 - Click map markers or the location directory to enter a place.
 - Use the left/right arrows or keyboard arrow keys to move between connected locations.
-- Click the magnifier hotspots to inspect objects.
+- Click the “Examine” markers to inspect objects; recorded observations can be reopened from Evidence.
 - Click a character card to begin an interview.
 - Use Map, Diary, Evidence and Hint in the top bar.
 
@@ -70,6 +74,7 @@ Satyanweshi_Chiriyakhana_Game/
 │   └── styles.css       # shared visual design system
 ├── PHASE_1_SCOPE.md
 ├── PHASE_2_SCOPE.md
+├── PHASE_2_1_CHANGES.md
 ├── ART_STYLE_GUIDE.md
 ├── INTRO_ANIMATION_PROMPT.md
 ├── index.html
@@ -80,9 +85,9 @@ Satyanweshi_Chiriyakhana_Game/
 
 ## Current limitations
 - NPC responses are local topic-matched scripts, not AI-generated yet. This allows the phase to run without an API key.
-- The map uses an initial-visit placement of characters; story-time movement will be added with later progression logic.
-- The tailoring room is visible but locked pending a future story milestone.
+- Character presence is location-specific in this phase; story-time movement and timed availability will be added with later progression logic.
+- The tailoring room and several side areas unlock only after the player has both heard a relevant lead and written it into the diary.
 - Hotspot inspection, notes and collected observations are implemented; the full clue-pairing deduction board and multiple endings remain future phases.
 - No voice acting, soundtrack or separately generated intro video is bundled.
 
-See `PHASE_1_SCOPE.md`, `PHASE_2_SCOPE.md`, `ART_STYLE_GUIDE.md` and `INTRO_ANIMATION_PROMPT.md` for the current design decisions.
+See `PHASE_1_SCOPE.md`, `PHASE_2_SCOPE.md`, `PHASE_2_1_CHANGES.md`, `ART_STYLE_GUIDE.md` and `INTRO_ANIMATION_PROMPT.md` for the current design decisions.

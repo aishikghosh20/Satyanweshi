@@ -97,3 +97,40 @@ export const clientQuestions = [
     note: 'Nishanath interprets the repeated, unexplained deliveries as an attempt to intimidate him. This is his belief, not yet established fact.'
   }
 ];
+
+
+// A short suspense sequence bridges the character introduction and the case briefing.
+export const storyTeaserSlides = [
+  {
+    eyebrow: 'CALCUTTA · APRIL 1946',
+    title: 'Something was being left at the gate.',
+    body: 'Not a letter. Not a warning anyone could read. A small piece of a motor-car had appeared inside a quiet man’s compound — and then another.',
+    note: 'Ajit’s recollection',
+    emphasis: 'THE OBJECT',
+    imageAlt: 'A rain-soaked estate gate and a mysterious metal object.'
+  },
+  {
+    eyebrow: 'BEYOND THE CITY',
+    title: 'A refuge built from unfinished lives.',
+    body: 'Golap Colony was meant to be a place where the past could be put away. Its residents had come here to begin again. But a garden can hide more than it grows.',
+    note: 'The colony',
+    emphasis: 'GOLAP COLONY',
+    imageAlt: 'A shadowy bungalow beyond rose gardens and an open gate.'
+  },
+  {
+    eyebrow: 'A NAME FROM THE STAGE',
+    title: 'One woman. Two identities.',
+    body: 'Nishanath Sen had another suspicion: a woman once known as Sunayana might be living among the residents under a different name. He had no proof — only a fear he could not dismiss.',
+    note: 'An unverified suspicion',
+    emphasis: 'SUNAYANA',
+    imageAlt: 'A shadowed estate with a single lit window.'
+  },
+  {
+    eyebrow: 'THE FIRST THREAD',
+    title: 'Then Nishanath came to Byomkesh.',
+    body: 'He brought two unsettling questions to a man who trusted neither appearances nor easy answers. Byomkesh agreed to look. I thought it would be a simple inquiry. I was mistaken.',
+    note: 'Ajit',
+    emphasis: 'THE CHIRIYAKHANA CASE',
+    imageAlt: 'A mysterious estate at night, waiting beyond the city.'
+  }
+];
